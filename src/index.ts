@@ -56,6 +56,9 @@ export interface EvidenceItem {
   payload: Record<string, unknown>;
   status: EvidenceStatus;
   createdAt: string;
+  catalogueId?: string | null;
+  explanation?: string | null;
+  updatedAt?: string;
 }
 
 export interface SubmitEvidenceRequest {
@@ -69,6 +72,80 @@ export interface SubmitEvidenceRequest {
 // ---------------------------------------------------------------------------
 
 export type PropertyStatus = 'draft' | 'published' | 'archived';
+export type PropertyListingStatus =
+  | 'draft'
+  | 'available'
+  | 'unavailable'
+  | 'demo_preview';
+
+export interface PropertyDetails {
+  privateReference?: string | null;
+  publicArea?: string | null;
+  postcodeDistrict?: string | null;
+  depositAmount?: number | null;
+  billsIncluded?: string[];
+  billsExcluded?: string[];
+  availableFrom?: string | null;
+  minTenancyMonths?: number | null;
+  expectedTenancyMonths?: number | null;
+  propertyType?: string | null;
+  bathrooms?: number | null;
+  permittedOccupants?: number | null;
+  furnishing?: string | null;
+  keyFeatures?: string[];
+  councilTaxBand?: string | null;
+  epcRating?: string | null;
+  hmoLicenceStatus?: string | null;
+  hmoLicenceDetails?: string | null;
+  registrationNumbers?: string[];
+  registrationDetails?: string | null;
+  heating?: string | null;
+  energyFeatures?: string[];
+  parking?: string | null;
+  outdoorSpace?: string | null;
+  accessibilityFeatures?: string[];
+  petsPolicy?: string | null;
+  smokingPolicy?: string | null;
+  otherConditions?: string | null;
+  walkthroughUrl?: string | null;
+  walkthroughType?: string | null;
+}
+
+export interface PublicPropertyDetails
+  extends Omit<
+    PropertyDetails,
+    | 'privateReference'
+    | 'registrationNumbers'
+    | 'registrationDetails'
+    | 'hmoLicenceDetails'
+  > {
+  publicArea?: string | null;
+  postcodeDistrict?: string | null;
+}
+
+export interface PropertyPhoto {
+  id: string;
+  propertyId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  caption: string | null;
+  position: number;
+  createdAt: string;
+}
+
+export interface PublicPropertyPhoto {
+  id: string;
+  mimeType: string;
+  caption: string | null;
+  position: number;
+  illustrative?: true;
+}
+
+export interface ArcsPreferences {
+  priorityOrder: TrustPillar[];
+  evidencePreferences: Record<string, 'accept' | 'prefer' | 'not_needed'>;
+}
 
 // Slugs, not display labels — the app maps these to its own copy
 // ('no_smoking' -> "No smoking" etc).
@@ -92,7 +169,28 @@ export interface Property {
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  details?: PropertyDetails;
+  listingStatus?: PropertyListingStatus;
 }
+
+export type OwnerProperty = Property;
+
+export type PublicProperty = Omit<
+  Property,
+  'addressLine1' | 'postcode' | 'details' | 'listingStatus'
+> & {
+  details: PublicPropertyDetails;
+  listingStatus: 'available' | 'demo_preview';
+  presentation?: {
+    mode: 'synthetic_demo_preview';
+    label: string;
+    photosIllustrative: true;
+  };
+  arcsPreferences: ArcsPreferences;
+  photos: PublicPropertyPhoto[];
+};
+
+export type PropertyResponse = OwnerProperty | PublicProperty;
 
 export interface CreatePropertyRequest {
   title?: string | null;
@@ -110,7 +208,7 @@ export interface CreatePropertyRequest {
 export type UpdatePropertyRequest = Partial<CreatePropertyRequest>;
 
 export interface PropertyFeedResponse {
-  items: Property[];
+  items: PublicProperty[];
   limit: number;
   offset: number;
   hasMore: boolean;
@@ -124,7 +222,6 @@ export interface PropertyFeedResponse {
 // Only returned for a landlord with at least one published property.
 export interface LandlordPublicProperty {
   id: string;
-  addressLine1: string;
   city: string;
   bedrooms: number;
   rentAmount: number;
@@ -166,7 +263,8 @@ export interface TenancyInterestPropertySummary {
 }
 
 // Renter view: the listing itself.
-export interface TenancyInterestPropertyDetails extends TenancyInterestPropertySummary {
+export interface TenancyInterestPropertyDetails
+  extends Omit<TenancyInterestPropertySummary, 'addressLine1' | 'postcode'> {
   title: string | null;
   description: string | null;
   propertyRules: PropertyRule[];
